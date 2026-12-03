@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>মামুন সহকারী</title>
+<style>
+body{margin:0;min-height:100vh;background:#07131f;color:#e8f4ff;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;padding:24px 16px;box-sizing:border-box;text-align:center}
+#mic{width:150px;height:150px;border-radius:50%;border:4px solid #2fd0ff;background:#0e2a40;font-size:60px;margin:24px}
+#mic.on{background:#2fd0ff;box-shadow:0 0 40px #2fd0ff}
+.box{width:100%;max-width:420px;background:#0e2233;border-radius:12px;padding:14px;margin:8px 0;box-sizing:border-box}
+a{color:#2fd0ff;font-size:20px}
+</style>
+</head>
+<body>
+<h1>🤖 মামুন</h1>
+<div id="status">মাইক চাপুন, তারপর বলুন</div>
+<button id="mic" aria-label="মাইক">🎤</button>
+<div class="box">আপনি: <span id="you">—</span></div>
+<div class="box">মামুন: <span id="bot">—</span><div id="link"></div></div>
+<div class="box">বলে দেখুন: "কয়টা বাজে", "আজ কী বার", "ইউটিউব খোলো", "ফেসবুক খোলো", "আবহাওয়া", "ঢাকা সার্চ করো", "ইউটিউবে গজল চালাও", "কল করো ০১..."</div>
+<script>
+const $ = id => document.getElementById(id);
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const q = encodeURIComponent;
+
+function reply(text, url) {
+  $('bot').textContent = text;
+  $('link').innerHTML = '';
+  if (url) {
+    const a = document.createElement('a');
+    a.href = url; a.textContent = '👉 এখানে চাপুন';
+    $('link').appendChild(a);
+  }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'bn-BD';
+  if (url) u.onend = () => { location.href = url; };
+  speechSynthesis.speak(u);
+}
+
+function toEnglishDigits(s) {
+  return s.replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
+}
+
+function handle(said) {
+  const t = said.toLowerCase().normalize('NFC');
+  const has = (...w) => w.some(x => t.includes(x.normalize('NFC')));
+  const now = new Date();
+
+  if (has('কল কর', 'ফোন কর')) {
+    const num = toEnglishDigits(t).replace(/[^0-9+]/g, '');
+    return num ? reply('কল করার পাতা খুলছি', 'tel:' + num) : reply('নম্বরটা সহ বলুন');
+  }
+  if (has('সার্চ', 'খুঁজ', 'চালাও')) {
+    const words = t.replace(/ইউটিউবে|ইউটিউব|গুগলে|গুগল|সার্চ করো|সার্চ কর|সার্চ|খুঁজে দাও|খুঁজো|চালাও/g, '').trim();
+    if (!words) return reply('কী খুঁজব বলুন');
+    return has('ইউটিউব', 'চালাও')
+      ? reply('ইউটিউবে খুঁজছি', 'https://www.youtube.com/results?search_query=' + q(words))
+      : reply('গুগলে খুঁজছি', 'https://www.google.com/search?q=' + q(words));
+  }
+  if (has('ইউটিউব', 'youtube')) return reply('ইউটিউব খুলছি', 'https://www.youtube.com');
+  if (has('ফেসবুক', 'facebook')) return reply('ফেসবুক খুলছি', 'https://www.facebook.com');
+  if (has('গুগল', 'google')) return reply('গুগল খুলছি', 'https://www.google.com');
+  if (has('আবহাওয়া')) return reply('আবহাওয়া দেখাচ্ছি', 'https://www.google.com/search?q=' + q('আজকের আবহাওয়া'));
+  if (has('কয়টা', 'সময়', 'কটা বাজে')) return reply('এখন সময় ' + now.toLocaleTimeString('bn-BD', {hour:'numeric', minute:'2-digit'}));
+  if (has('তারিখ', 'কী বার', 'কি বার')) return reply('আজ ' + now.toLocaleDateString('bn-BD', {weekday:'long', day:'numeric', month:'long', year:'numeric'}));
+  if (has('সালাম')) return reply('ওয়ালাইকুম আসসালাম। কীভাবে সাহায্য করতে পারি?');
+  if (has('নাম কী', 'নাম কি', 'তুমি কে')) return reply('আমার নাম মামুন। আমি আপনার ভয়েস সহকারী।');
+  if (has('কেমন আছ')) return reply('আমি ভালো আছি। আপনি কেমন আছেন?');
+  reply('এটা আমি এখনো শিখিনি। গুগলে দেখতে নিচের লেখায় চাপুন।');
+  const a = document.createElement('a');
+  a.href = 'https://www.google.com/search?q=' + q(said);
+  a.textContent = '👉 গুগলে দেখুন';
+  $('link').appendChild(a);
+}
+
+if (!SR) {
+  $('status').textContent = 'এই ব্রাউজারে হবে না। Google Chrome দিয়ে খুলুন।';
+  $('mic').disabled = true;
+} else {
+  const rec = new SR();
+  rec.lang = 'bn-BD';
+  const stop = () => $('mic').classList.remove('on');
+  $('mic').onclick = () => {
+    speechSynthesis.cancel();
+    try { rec.start(); $('mic').classList.add('on'); $('status').textContent = 'শুনছি...'; } catch (e) {}
+  };
+  rec.onresult = e => {
+    const said = e.results[0][0].transcript;
+    $('you').textContent = said;
+    handle(said);
+  };
+  rec.onerror = e => {
+    $('status').textContent = e.error === 'not-allowed' ? 'মাইকের অনুমতি দিন' : 'শুনতে পাইনি, আবার চাপুন (' + e.error + ')';
+    stop();
+  };
+  rec.onend = () => {
+    stop();
+    if ($('status').textContent === 'শুনছি...') $('status').textContent = 'মাইক চাপুন, তারপর বলুন';
+  };
+}
+</script>
+</body>
+</html>
